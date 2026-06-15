@@ -22,7 +22,7 @@ graph TD
 
 ---
 
-## 🛠️ Enterprise Technology Stack (HR Keywords Checklist)
+## 🛠️ Enterprise Technology Stack 
 
 *   **Frontend**: React 19, Tailwind CSS v4, Lucide Icons, Recharts (Performance Timelines), Framer Motion (Transitions), React-Markdown.
 *   **Backend & API**: Node.js (TypeScript), Fastify (High-Performance REST & WebSockets), Zod (Request Validation).
