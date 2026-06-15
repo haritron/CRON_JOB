@@ -1,0 +1,61 @@
+version: "3.8"
+
+services:
+  # 1. PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: Sre-Postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=cron_observability
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    restart: always
+
+  # 2. Redis Cache & Messaging
+  redis:
+    image: redis:7.0-alpine
+    container_name: Sre-Redis
+    ports:
+      - "6379:6379"
+    restart: always
+
+  # 3. Zookeeper (Kafka Coordinator)
+  zookeeper:
+    image: bitnami/zookeeper:3.8.1
+    container_name: Sre-Zookeeper
+    environment:
+      - ALLOW_ANONYMOUS_LOGIN=yes
+
+  # 4. Apache Kafka Event Broker
+  kafka:
+    image: bitnami/kafka:3.4.0
+    container_name: Sre-Kafka
+    ports:
+      - "9092:9092"
+    environment:
+      - KAFKA_BROKER_ID=1
+      - KAFKA_CFG_ZOOKEEPER_CONNECT=zookeeper:2181
+      - ALLOW_PLAINTEXT_LISTENER=yes
+      - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092
+      - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://localhost:9092
+    depends_on:
+      - zookeeper
+    restart: always
+
+  # 5. Temporal Server (Orchestration Engine)
+  temporal:
+    image: temporalio/auto-setup:1.22.0
+    container_name: Sre-Temporal
+    ports:
+      - "7233:7233"    # gRPC server port
+      - "8233:8233"    # Temporal Web UI port
+    environment:
+      - DB=sqlite      # Lightweight internal SQL engine for fast, standalone boots
+    restart: always
+
+volumes:
+  pg-data:

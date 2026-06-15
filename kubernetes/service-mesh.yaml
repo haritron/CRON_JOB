@@ -1,0 +1,67 @@
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: observability
+spec:
+  mtls:
+    mode: STRICT
+---
+apiVersion: networking.istio.io/v1alpha3
+kind: Gateway
+metadata:
+  name: observability-gateway
+  namespace: observability
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 443
+        name: https
+        protocol: HTTPS
+      tls:
+        mode: SIMPLE
+        credentialName: gateway-cert-tls
+      hosts:
+        - "cron-observability.gov"
+---
+apiVersion: networking.istio.io/v1alpha3
+kind: VirtualService
+metadata:
+  name: cron-observability-virtualservice
+  namespace: observability
+spec:
+  hosts:
+    - "cron-observability.gov"
+  gateways:
+    - observability-gateway
+  http:
+    - match:
+        - uri:
+            prefix: /ws
+      route:
+        - destination:
+            host: cron-observability-gateway.observability.svc.cluster.local
+            port:
+              number: 3000
+          headers:
+            request:
+              set:
+                x-websocket-upgrade: "true"
+    - route:
+        - destination:
+            host: cron-observability-gateway.observability.svc.cluster.local
+            port:
+              number: 3000
+---
+apiVersion: networking.istio.io/v1alpha3
+kind: DestinationRule
+metadata:
+  name: cron-observability-destinationrule
+  namespace: observability
+spec:
+  host: cron-observability-gateway.observability.svc.cluster.local
+  trafficPolicy:
+    tls:
+      mode: ISTIO_MUTUAL

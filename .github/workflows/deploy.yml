@@ -1,0 +1,58 @@
+name: Government-Grade DevSecOps Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build-and-secure:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v3
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      # Install Trivy, Syft, and Cosign
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3.0.3
+
+      - name: Install Syft
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
+
+      - name: Install Trivy
+        run: |
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+
+      # Build image locally first
+      - name: Build Container Image
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          load: true
+          tags: cron-observability-gateway:${{ github.sha }}
+
+      # Execute Trivy Image Vulnerability Scan
+      - name: Trivy Vulnerability Scan
+        run: |
+          trivy image --severity HIGH,CRITICAL --exit-code 1 cron-observability-gateway:${{ github.sha }}
+
+      # Generate Software Bill of Materials (SBOM) using Syft
+      - name: Generate Syft SBOM
+        run: |
+          syft cron-observability-gateway:${{ github.sha }} -o spdx-json > sbom.json
+
+      # Cryptographically Sign Container tag
+      - name: Cosign Cryptographic Signing
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          echo "${COSIGN_PRIVATE_KEY}" > cosign.key
+          # Sign registry mock placeholder representing production push
+          cosign sign --key cosign.key --yes --tlog-upload=false cron-observability-gateway:${{ github.sha }}

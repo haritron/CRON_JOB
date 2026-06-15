@@ -1,0 +1,6 @@
+{
+  "name": "Cron-Job Health Dashboard",
+  "description": "An observability dashboard and monitoring engine for UNIX Cron jobs, capturing performance metrics, tracking historical averages, and utilizing Gemini AI to generate plain-language optimization summaries for slow or failed runs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

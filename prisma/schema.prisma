@@ -1,0 +1,172 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Tenant {
+  id        String    @id @default(uuid())
+  name      String
+  createdAt DateTime  @default(now()) @map("created_at")
+  users     User[]
+  cronJobs  CronJob[]
+  agents    Agent[]
+
+  @@map("tenants")
+}
+
+model User {
+  id           String      @id @default(uuid())
+  tenantId     String      @map("tenant_id")
+  tenant       Tenant      @relation(fields: [tenantId], references: [id])
+  email        String      @unique
+  passwordHash String      @map("password_hash")
+  mfaSecret    String?     @map("mfa_secret")
+  mfaEnabled   Boolean     @default(false) @map("mfa_enabled")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  roleId       String      @map("role_id")
+  role         Role        @relation(fields: [roleId], references: [id])
+  auditLogs    AuditLog[]
+
+  @@map("users")
+}
+
+model Role {
+  id          String       @id @default(uuid())
+  name        String       @unique
+  permissions Permission[]
+  users       User[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id     String @id @default(uuid())
+  action String @unique
+  roles  Role[]
+
+  @@map("permissions")
+}
+
+model CronJob {
+  id                  String               @id @default(uuid())
+  tenantId            String               @map("tenant_id")
+  tenant              Tenant               @relation(fields: [tenantId], references: [id])
+  name                String
+  command             String
+  schedule            String
+  description         String?
+  slaTimeoutMs        Int                  @default(30000) @map("sla_timeout_ms")
+  retryPolicy         Int                  @default(3) @map("retry_policy")
+  historicalAverageMs Float                @default(0.0) @map("historical_average_ms")
+  executions          Execution[]
+  workflowExecutions  WorkflowExecution[]
+  createdAt           DateTime             @default(now()) @map("created_at")
+
+  @@map("cron_jobs")
+}
+
+model Execution {
+  id            String         @id @default(uuid())
+  jobId         String         @map("job_id")
+  job           CronJob        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  startTime     DateTime       @map("start_time")
+  endTime       DateTime?      @map("end_time")
+  durationMs    Float?         @map("duration_ms")
+  exitCode      Int?           @map("exit_code")
+  status        String
+  triggerType   String         @map("trigger_type")
+  analysis      String?
+  logs          ExecutionLog[]
+  alerts        Alert[]
+  notifications Notification[]
+
+  @@map("executions")
+}
+
+model ExecutionLog {
+  id          String    @id @default(uuid())
+  executionId String    @map("execution_id")
+  execution   Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  streamType  String    @map("stream_type")
+  logContent  String    @map("log_content")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("execution_logs")
+}
+
+model Alert {
+  id          String    @id @default(uuid())
+  executionId String    @map("execution_id")
+  execution   Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  severity    String
+  message     String
+  status      String
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("alerts")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?  @map("user_id")
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  ipAddress String   @map("ip_address")
+  details   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("audit_logs")
+}
+
+model Agent {
+  id         String           @id @default(uuid())
+  tenantId   String           @map("tenant_id")
+  tenant     Tenant           @relation(fields: [tenantId], references: [id])
+  hostname   String
+  ipAddress  String           @map("ip_address")
+  status     String
+  createdAt  DateTime         @default(now()) @map("created_at")
+  heartbeats AgentHeartbeat[]
+
+  @@map("agents")
+}
+
+model AgentHeartbeat {
+  id        String   @id @default(uuid())
+  agentId   String   @map("agent_id")
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  timestamp DateTime @default(now())
+  cpuUsage  Float    @map("cpu_usage")
+  memUsage  Float    @map("mem_usage")
+
+  @@map("agent_heartbeats")
+}
+
+model WorkflowExecution {
+  id         String    @id @default(uuid())
+  jobId      String    @map("job_id")
+  job        CronJob   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  workflowId String    @unique @map("workflow_id")
+  runId      String    @map("run_id")
+  status     String
+  startTime  DateTime  @default(now()) @map("start_time")
+  endTime    DateTime? @map("end_time")
+
+  @@map("workflow_executions")
+}
+
+model Notification {
+  id          String    @id @default(uuid())
+  executionId String?   @map("execution_id")
+  execution   Execution? @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  channel     String    // SLACK, TEAMS, EMAIL, SMS, WHATSAPP
+  recipient   String
+  status      String
+  sentAt      DateTime  @default(now()) @map("sent_at")
+
+  @@map("notifications")
+}
